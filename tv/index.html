@@ -65,6 +65,7 @@
         #carton .num { background: #fff; }
         #carton .oro { background: #ffd700; }
 
+        .ligera * { animation: none !important; box-shadow: none !important; }
         #cae { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
         #cae i { position: absolute; top: -4vh; animation: cae linear infinite; }
         #cae .copo { width: 1.1vh; height: 1.1vh; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
@@ -128,6 +129,8 @@
         var db = firebase.database();
         var COLORES = ['#ff5a5f', '#ff9f1c', '#ffd23f', '#2ec4b6', '#3a86ff', '#8338ec', '#ff4fa3', '#5bbf4a', '#a97155'];
         var DOCE_HORAS = 12 * 3600 * 1000;
+        // Como segunda pantalla (Miracast), imagen y sonido comparten la conexión: sin animaciones el sonido llega mejor
+        var ligera = /[?&]codigo=/.test(location.search);
 
         function $(id) { return document.getElementById(id); }
         function color(n) { return COLORES[Math.min(Math.floor(n / 10), 8)]; }
@@ -203,8 +206,8 @@
         function pintar(t) {
             var bolas = t.bolas || [], n = bolas[bolas.length - 1];
             var navidad = t.tema === 'navidad';
-            document.body.className = navidad ? 'navidad' : '';
-            llenarNieve(navidad && !/[?&]codigo=/.test(location.search)); // En la segunda pantalla la mueve el móvil: sin nieve
+            document.body.className = (navidad ? 'navidad' : '') + (ligera ? ' ligera' : '');
+            llenarNieve(navidad && !ligera);
             mostrar(t.pantalla);
 
             $('numero').textContent = n || '--';
@@ -272,7 +275,7 @@
                 }
                 $('carton').appendChild(tr);
             });
-            confeti(navidad);
+            if (!ligera) confeti(navidad);
         }
 
         var codigo = leerCodigo(), refTele = null, salaActual = null;
