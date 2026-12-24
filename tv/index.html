@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <title>Bingo Top - Tele</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
     <style>
         /* Medidas en vh/vw para que quepa igual en cualquier tele. Sin CSS ni JS modernos: hay teles con navegadores viejos */
         * { box-sizing: border-box; }
@@ -123,6 +121,8 @@
     <div id="cae"></div>
     <div id="corte">⚠️ Sin conexión. Volverá sola.</div>
 
+    <script src="../lib/firebase-app-compat.js"></script>
+    <script src="../lib/firebase-database-compat.js"></script>
     <script>
         firebase.initializeApp({ databaseURL: "https://bingov3-1ec3a-default-rtdb.europe-west1.firebasedatabase.app/" });
         var db = firebase.database();
