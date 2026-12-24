@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Bingo Top - Tele</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    <style>
+        /* Medidas en vh/vw para que quepa igual en cualquier tele. Sin CSS ni JS modernos: hay teles con navegadores viejos */
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; }
+        body {
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            color: #f3f7fa;
+            background: linear-gradient(135deg, #06131a 0%, #0b3948 50%, #173f52 100%);
+        }
+        body.navidad { background: linear-gradient(135deg, #2b0710 0%, #6b1420 50%, #0f4a2c 100%); }
+        .capa { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none; }
+        .centro { align-items: center; justify-content: center; text-align: center; flex-direction: column; }
+        .oscuro { background: rgba(8, 26, 34, 0.95); }
+        h1 { margin: 0; font-size: 7vh; color: #ffd700; }
+        p { margin: 2vh 0; font-size: 3.6vh; }
+
+        #codigo { font-size: 26vh; font-weight: bold; letter-spacing: 3vh; margin-left: 3vh; line-height: 1.15; }
+        .suave { color: #a7d8e8; }
+
+        #juego { padding: 3vh; }
+        #izquierda { position: absolute; left: 3vh; top: 3vh; bottom: 3vh; width: 27vw; text-align: center;
+            background: rgba(17, 27, 38, 0.92); border-radius: 4vh; padding: 3vh 1vw; }
+        #derecha { position: absolute; left: calc(27vw + 6vh); right: 3vh; top: 3vh; bottom: 3vh;
+            background: rgba(8, 19, 27, 0.92); border-radius: 4vh; padding: 2vh 1.5vw; text-align: center; }
+        #bola { width: 23vw; height: 23vw; max-width: 46vh; max-height: 46vh; border-radius: 50%; margin: 0 auto;
+            display: flex; align-items: center; justify-content: center; background: #5cd1e6; }
+        #numero { width: 72%; height: 72%; border-radius: 50%; background: #fff; color: #0b3948; font-weight: bold;
+            font-size: 19vh; display: flex; align-items: center; justify-content: center; }
+        .rueda { animation: rueda 0.7s ease-out; }
+        @keyframes rueda { from { transform: translateX(-28vw) rotate(-360deg) scale(0.6); } to { transform: none; } }
+        #frase { height: 11vh; margin-top: 2vh; font-size: 4vh; line-height: 1.2; font-weight: bold; color: #ffd700; }
+        #contador { font-size: 3.4vh; font-weight: bold; color: #5cd1e6; }
+        #ultimas { margin-top: 2.5vh; white-space: nowrap; }
+        #ultimas span { display: inline-block; width: 7.6vh; height: 7.6vh; line-height: 6vh; margin: 0 0.3vh; border-radius: 50%;
+            background: #fff; color: #111; font-size: 3.2vh; font-weight: bold; border: 0.8vh solid #5cd1e6; }
+        #titulo { height: 7vh; line-height: 7vh; font-size: 4.6vh; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #titulo.apunto { color: #ffd700; }
+        #tablero { position: absolute; left: 1.5vw; right: 1.5vw; top: 10.5vh; bottom: 2.5vh; }
+        #tablero div { position: absolute; width: 9.4%; height: 10%; border-radius: 1.4vh; background: #000; border: 0.2vh solid #56656f;
+            color: #48cae4; font-weight: bold; font-size: 4vh; display: flex; align-items: center; justify-content: center; }
+        #tablero .sale { background: #ffd700; color: #000; box-shadow: 0 0 2vh rgba(255, 215, 0, 0.7); }
+
+        #aviso { display: none; position: absolute; left: 12vw; right: 12vw; top: 36vh; padding: 5vh; border-radius: 4vh; text-align: center;
+            background: #0b3948; border: 0.5vh solid #ffd700; font-size: 5.4vh; font-weight: bold; box-shadow: 0 0 8vh #000; }
+
+        #qr img { width: 62vh; height: 62vh; background: #fff; border-radius: 4vh; padding: 1vh; }
+        .mitad { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; }
+        #jugadores span { display: inline-block; margin: 0.8vh; padding: 1.2vh 2.6vh; border-radius: 4vh; background: #1e5b6e; font-size: 3.6vh; font-weight: bold; }
+
+        #filas { width: 70vw; margin-top: 3vh; }
+        #filas div { display: flex; align-items: center; margin: 1.2vh 0; padding: 1.4vh 3vh; border-radius: 2.4vh; background: #17303d; font-size: 4.4vh; font-weight: bold; }
+        #filas .primero { background: #5a4a10; }
+        #filas .nombre { flex: 1; text-align: left; padding-left: 2vh; }
+        #filas .puntos { width: 14vh; text-align: right; color: #ffd700; }
+
+        #emoji { font-size: 15vh; line-height: 1.2; }
+        #carton { margin-top: 3vh; padding: 1vh; background: #243746; border-radius: 2vh; }
+        #carton td { width: 9.5vh; height: 8.5vh; border-radius: 1.2vh; background: #3a5163; text-align: center; font-size: 4.6vh; font-weight: bold; color: #000; }
+        #carton .num { background: #fff; }
+        #carton .oro { background: #ffd700; }
+
+        #cae { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+        #cae i { position: absolute; top: -4vh; animation: cae linear infinite; }
+        #cae .copo { width: 1.1vh; height: 1.1vh; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
+        #cae .papel { width: 1.6vh; height: 2.6vh; animation-iteration-count: 1; animation-fill-mode: forwards; }
+        @keyframes cae { to { transform: translate(4vh, 108vh) rotate(700deg); } }
+        #corte { display: none; position: absolute; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: 3vh; color: #ffd700; }
+    </style>
+</head>
+<body>
+    <div id="espera" class="capa centro">
+        <h1>BINGO TOP</h1>
+        <p>En la app, pulsa <b>📺 CONECTAR TELE</b> y escribe este código:</p>
+        <div id="codigo"></div>
+        <p class="suave">Deja esta página abierta</p>
+    </div>
+
+    <div id="juego" class="capa">
+        <div id="izquierda">
+            <div id="bola"><div id="numero">--</div></div>
+            <div id="frase"></div>
+            <div id="contador"></div>
+            <div id="ultimas"></div>
+        </div>
+        <div id="derecha">
+            <div id="titulo"></div>
+            <div id="tablero"></div>
+        </div>
+        <div id="aviso"></div>
+    </div>
+
+    <div id="qr" class="capa oscuro">
+        <div class="mitad centro" style="left:0"><img id="qr-img" alt="Código QR para entrar"></div>
+        <div class="mitad centro" style="right:0">
+            <h1>¡ÚNETE AL BINGO!</h1>
+            <p>Escanea el código con la cámara del móvil</p>
+            <p id="enlace" class="suave" style="font-size:2.8vh"></p>
+            <p id="cuantos" style="color:#5cd1e6;font-weight:bold"></p>
+            <div id="jugadores"></div>
+        </div>
+    </div>
+
+    <div id="marcador" class="capa centro oscuro">
+        <h1>🏆 MARCADOR DE LA NOCHE</h1>
+        <div id="filas"></div>
+    </div>
+
+    <div id="victoria" class="capa centro oscuro">
+        <div id="emoji"></div>
+        <h1>¡TENEMOS GANADOR!</h1>
+        <p id="premio" style="font-size:5.5vh"></p>
+        <table id="carton"></table>
+    </div>
+
+    <div id="cae"></div>
+    <div id="corte">⚠️ Sin conexión. Volverá sola.</div>
+
+    <script>
+        firebase.initializeApp({ databaseURL: "https://bingov3-1ec3a-default-rtdb.europe-west1.firebasedatabase.app/" });
+        var db = firebase.database();
+        var COLORES = ['#ff5a5f', '#ff9f1c', '#ffd23f', '#2ec4b6', '#3a86ff', '#8338ec', '#ff4fa3', '#5bbf4a', '#a97155'];
+        var DOCE_HORAS = 12 * 3600 * 1000;
+
+        function $(id) { return document.getElementById(id); }
+        function color(n) { return COLORES[Math.min(Math.floor(n / 10), 8)]; }
+        function crear(etiqueta, clase, texto) {
+            var e = document.createElement(etiqueta);
+            if (clase) e.className = clase;
+            if (texto !== undefined) e.textContent = texto;
+            return e;
+        }
+        function vaciar(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+
+        // El código se recuerda: la próxima vez la tele muestra el mismo
+        function leerCodigo() {
+            var c = null;
+            try { c = localStorage.getItem('bingo_tv_codigo'); } catch (e) { }
+            if (!/^\d{4}$/.test(c || '')) {
+                c = String(1000 + Math.floor(Math.random() * 9000));
+                try { localStorage.setItem('bingo_tv_codigo', c); } catch (e) { }
+            }
+            return c;
+        }
+
+        function mostrar(pantalla) {
+            var capas = ['espera', 'juego', 'qr', 'marcador', 'victoria'];
+            for (var i = 0; i < capas.length; i++) {
+                var visible = capas[i] === pantalla || (capas[i] === 'juego' && pantalla !== 'espera');
+                $(capas[i]).style.display = !visible ? 'none' : capas[i] === 'juego' || capas[i] === 'qr' ? 'block' : 'flex';
+            }
+        }
+
+        function hacerTablero() {
+            for (var n = 1; n <= 90; n++) {
+                var c = crear('div', '', n);
+                c.id = 'n' + n;
+                c.style.left = ((n - 1) % 10) * 10.06 + '%';
+                c.style.top = Math.floor((n - 1) / 10) * 11.2 + '%';
+                $('tablero').appendChild(c);
+            }
+        }
+
+        function llenarNieve(si) {
+            var cae = $('cae'), copos = cae.querySelectorAll('.copo');
+            if (si === copos.length > 0) return;
+            for (var i = 0; i < copos.length; i++) cae.removeChild(copos[i]);
+            for (var j = 0; si && j < 30; j++) {
+                var c = crear('i', 'copo');
+                c.style.left = Math.random() * 100 + '%';
+                c.style.animationDuration = 8 + Math.random() * 9 + 's';
+                c.style.animationDelay = -Math.random() * 15 + 's';
+                cae.appendChild(c);
+            }
+        }
+
+        function confeti(navidad) {
+            var colores = navidad ? ['#e63946', '#2a9d4a', '#ffd700', '#ffffff'] : COLORES;
+            for (var i = 0; i < 90; i++) {
+                var p = crear('i', 'papel');
+                p.style.left = Math.random() * 100 + '%';
+                p.style.background = colores[i % colores.length];
+                p.style.animationDuration = 2.5 + Math.random() * 3 + 's';
+                p.style.animationDelay = Math.random() * 1.5 + 's';
+                $('cae').appendChild(p);
+            }
+            setTimeout(function () {
+                var papeles = $('cae').querySelectorAll('.papel');
+                for (var i = 0; i < papeles.length; i++) $('cae').removeChild(papeles[i]);
+            }, 8000);
+        }
+
+        var ultima = null, premioVisto = null;
+
+        function pintar(t) {
+            var bolas = t.bolas || [], n = bolas[bolas.length - 1];
+            var navidad = t.tema === 'navidad';
+            document.body.className = navidad ? 'navidad' : '';
+            llenarNieve(navidad);
+            mostrar(t.pantalla);
+
+            $('numero').textContent = n || '--';
+            $('bola').style.background = n ? color(n) : '#5cd1e6';
+            if (n && n !== ultima) {
+                $('bola').className = '';
+                void $('bola').offsetWidth; // Reinicia la animación
+                $('bola').className = 'rueda';
+            }
+            ultima = n;
+            $('frase').textContent = t.frase || '';
+            $('contador').textContent = 'Bolas: ' + bolas.length + '/90';
+            $('titulo').textContent = t.titulo || '';
+            $('titulo').className = t.apunto ? 'apunto' : '';
+            $('aviso').textContent = t.aviso || '';
+            $('aviso').style.display = t.aviso ? 'block' : 'none';
+
+            for (var i = 1; i <= 90; i++) $('n' + i).className = bolas.indexOf(i) >= 0 ? 'sale' : '';
+            vaciar($('ultimas'));
+            bolas.slice(-5).reverse().forEach(function (b) {
+                var s = crear('span', '', b);
+                s.style.borderColor = color(b);
+                $('ultimas').appendChild(s);
+            });
+
+            var gente = t.jugadores || [];
+            $('cuantos').textContent = gente.length ? 'Jugadores: ' + gente.length : 'Esperando jugadores...';
+            vaciar($('jugadores'));
+            gente.forEach(function (g) { $('jugadores').appendChild(crear('span', '', g)); });
+
+            pintarMarcador(t.marcador || []);
+            pintarPremio(t.premio, navidad);
+        }
+
+        function pintarMarcador(lista) {
+            vaciar($('filas'));
+            if (!lista.length) $('filas').appendChild(crear('p', '', 'Todavía no ha ganado nadie. ¡A por la primera línea!'));
+            lista.slice(0, 8).forEach(function (p) {
+                var puesto = 1 + lista.filter(function (x) { return x.Puntos > p.Puntos; }).length;
+                var fila = crear('div', puesto === 1 ? 'primero' : '');
+                fila.appendChild(crear('span', '', ['🥇', '🥈', '🥉'][puesto - 1] || puesto + '.'));
+                fila.appendChild(crear('span', 'nombre', p.nombre));
+                fila.appendChild(crear('span', 'suave', '👑 ' + p.Bingos + '  ⭐ ' + p.Lineas));
+                fila.appendChild(crear('span', 'puntos', p.Puntos + ' pt'));
+                $('filas').appendChild(fila);
+            });
+        }
+
+        function pintarPremio(premio, navidad) {
+            var clave = premio ? JSON.stringify(premio) : null;
+            if (clave === premioVisto) return;
+            premioVisto = clave;
+            if (!premio) return;
+
+            $('emoji').textContent = premio.emoji;
+            $('premio').textContent = premio.texto;
+            var filas = premio.filas || [], numeros = premio.numeros || [];
+            vaciar($('carton'));
+            $('carton').style.display = filas.length ? '' : 'none';
+            filas.forEach(function (fila) {
+                var tr = crear('tr');
+                for (var c = 0; c < 9; c++) {
+                    var n = fila.filter(function (x) { return Math.min(Math.floor(x / 10), 8) === c; })[0];
+                    tr.appendChild(crear('td', !n ? '' : numeros.indexOf(n) >= 0 ? 'oro' : 'num', n || ''));
+                }
+                $('carton').appendChild(tr);
+            });
+            confeti(navidad);
+        }
+
+        var codigo = leerCodigo(), refTele = null, salaActual = null;
+        hacerTablero();
+        $('codigo').textContent = codigo;
+        mostrar('espera');
+
+        db.ref('Salas/TV' + codigo + '/Viva').set({ t: Date.now() });
+        db.ref('Salas/TV' + codigo + '/Enlace').on('value', function (snap) {
+            var e = snap.val();
+            if (!e || Date.now() - e.t > DOCE_HORAS) return;
+            $('qr-img').src = e.qr;
+            $('enlace').textContent = e.enlace;
+            if (e.sala === salaActual) return;
+
+            if (refTele) refTele.off();
+            salaActual = e.sala;
+            refTele = db.ref('Salas/' + e.sala + '/Tele');
+            refTele.on('value', function (s) { if (s.val()) pintar(s.val()); });
+        });
+
+        // Al arrancar tarda un poco en conectar: solo avisa si el corte dura
+        var corte = null;
+        db.ref('.info/connected').on('value', function (s) {
+            clearTimeout(corte);
+            $('corte').style.display = 'none';
+            if (!s.val()) corte = setTimeout(function () { $('corte').style.display = 'block'; }, 6000);
+        });
+
+        // Que la tele no salte al salvapantallas, si el navegador lo permite
+        function despierta() {
+            if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () { });
+        }
+        despierta();
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) despierta(); });
+    </script>
+</body>
+</html>
