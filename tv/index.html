@@ -141,7 +141,8 @@
 
         // El código se recuerda: la próxima vez la tele muestra el mismo
         function leerCodigo() {
-            var c = null;
+            var c = (/[?&]codigo=(\d{4})(&|$)/.exec(location.search) || [])[1]; // Lo pone la app en su segunda pantalla
+            if (c) return c;
             try { c = localStorage.getItem('bingo_tv_codigo'); } catch (e) { }
             if (!/^\d{4}$/.test(c || '')) {
                 c = String(1000 + Math.floor(Math.random() * 9000));
