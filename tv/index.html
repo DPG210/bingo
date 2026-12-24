@@ -204,7 +204,7 @@
             var bolas = t.bolas || [], n = bolas[bolas.length - 1];
             var navidad = t.tema === 'navidad';
             document.body.className = navidad ? 'navidad' : '';
-            llenarNieve(navidad);
+            llenarNieve(navidad && !/[?&]codigo=/.test(location.search)); // En la segunda pantalla la mueve el móvil: sin nieve
             mostrar(t.pantalla);
 
             $('numero').textContent = n || '--';
