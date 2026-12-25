@@ -222,8 +222,8 @@
         .con-dibujo .marked { align-items: flex-end; background: #cdb8ea; color: #000; font-size: 1rem; line-height: 1.15; text-shadow: 1px 0 #fff, -1px 0 #fff, 0 1px #fff, 0 -1px #fff; }
         .con-dibujo .marked::after { content: var(--marca); z-index: -1; top: 2px; font-size: 1.3rem; line-height: 1.1; text-shadow: none; color: #000; }
 
-        /* Ayuda: ha salido y está sin tachar */
-        .ayuda .cell.salida:not(.marked) { background: #ffd700; box-shadow: inset 0 0 0 3px var(--dark); }
+        /* Ayuda: acaba de salir y está sin tachar */
+        .ayuda .cell.reciente:not(.marked) { background: #ffd700; box-shadow: inset 0 0 0 3px var(--dark); }
         .opciones { display: flex; flex-direction: column; gap: 8px; }
         .opciones label { min-height: 48px; padding: 6px 16px; cursor: pointer; }
         .titulo-opcion { margin: 16px 0 8px; color: var(--muted); font-weight: bold; }
@@ -463,7 +463,7 @@
         <details class="todas-bolas">
             <summary>Personalizar mis cartones</summary>
             <div class="carton-checks opciones">
-                <label><input type="checkbox" id="ayuda" onchange="cambiarAyuda(this.checked)">Señalar los que me falta tachar</label>
+                <label><input type="checkbox" id="ayuda" onchange="cambiarAyuda(this.checked)">Avisarme de los que acaban de salir</label>
                 <label><input type="checkbox" id="avisar-apunto" onchange="cambiarAvisoApunto(this.checked)">Avisarme cuando me falte 1</label>
                 <label><input type="checkbox" id="grande" onchange="cambiarGrande(this.checked)">Números más grandes</label>
             </div>
@@ -696,9 +696,10 @@
         }
 
         let bolasSalidas = new Set();
-        function marcarSalidas() {
+        let bolasRecientes = []; // Es un aviso: dura dos bolas y tacharlo es cosa del jugador
+        function avisarRecientes() {
             document.querySelectorAll('#cartones-container .cell').forEach(celda =>
-                celda.classList.toggle('salida', bolasSalidas.has(Number(celda.textContent))));
+                celda.classList.toggle('reciente', bolasRecientes.includes(Number(celda.textContent))));
         }
 
         function aplicarEstadoLinea() {
@@ -777,7 +778,8 @@
             document.getElementById('contador-bolas').innerText = `Ver todas las bolas (${bolas.length}/90)`;
 
             const salidas = bolasSalidas = new Set(bolas);
-            marcarSalidas();
+            bolasRecientes = bolas.slice(-2);
+            avisarRecientes();
             revisarApunto();
             document.getElementById('tablero').innerHTML = Array.from({ length: 90 }, (_, i) =>
                 `<span class="${salidas.has(i + 1) ? 'salida' : ''}">${i + 1}</span>`).join('');
@@ -1218,7 +1220,7 @@
                 }
                 cont.appendChild(div);
             }));
-            marcarSalidas();
+            avisarRecientes();
         }
 
         function cantar(tipo) {
@@ -1238,6 +1240,21 @@
             esperarRespuesta(tipo, aviso.key);
         }
 
+        // Comparte premio con otro sin haber cantado: la app lo ha visto en sus cartones
+        function avisarCompartido(compartido) {
+            if (!compartido || !(compartido.ids || []).includes(localStorage.getItem(`bingo_id_${sala}`))) return;
+            const vistoKey = `bingo_compartido_${sala}`;
+            const clave = `${ronda}-${compartido.tipo}-${compartido.bolas}`;
+            if (localStorage.getItem(vistoKey) === clave) return; // Partida llega con cada bola
+            localStorage.setItem(vistoKey, clave);
+            if (esperando.has(compartido.tipo)) return; // Ha cantado: ya le llega su respuesta
+
+            const texto = compartido.tipo === 'BINGO' ? '¡BINGO compartido! También es tuyo' : '¡LÍNEA compartida! También es tuya';
+            mostrarRespuesta(`🤝 ${texto} 🎉`, 'valida', 12);
+            lanzarConfeti();
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+        }
+
         db.ref(`Salas/${sala}/Partida`).on('value', snap => {
             const partida = snap.val();
             if (!partida) return;
@@ -1248,6 +1265,7 @@
             aplicarTema(partida);
             aplicarEstadoLinea();
             mostrarBolas(partida.bolas || []);
+            avisarCompartido(partida.compartido);
             if ((partida.bolas || []).length) mantenerCartones(); // Ya ha empezado: se queda con los que tiene
         });
 

@@ -64,10 +64,24 @@
         #carton .num { background: #fff; }
         #carton .oro { background: #ffd700; }
 
+        /* Con tema: guirnalda arriba y abajo, y paneles que dejan ver el color del fondo.
+           Todo quieto, para que también valga en modo ligera */
+        #decorado { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+        #decorado i { position: absolute; font-style: normal; line-height: 1; }
+        #decorado .guirnalda { width: 6vh; margin-left: -3vh; text-align: center; font-size: 4.6vh; }
+        #decorado .esquina { display: none; font-size: 12vh; }
+        .fuera #decorado .esquina { display: block; }
+        #marca { position: absolute; left: 0; right: 0; top: 14vh; text-align: center; font-size: 62vh; line-height: 1; opacity: 0.3; }
+        .tema #izquierda, .tema #derecha { top: 6.5vh; bottom: 6.5vh; background: rgba(0, 0, 0, 0.45); border: 0.6vh solid #fff; overflow: hidden; }
+        .tema #izquierda { padding-top: 2vh; }
+        .tema #tablero div { background: rgba(0, 0, 0, 0.55); border-color: rgba(255, 255, 255, 0.35); color: #fff; }
+        .tema #tablero .sale { background: #ffd700; border-color: #ffd700; color: #000; }
+        .tema #dibujo { font-size: 9vh; bottom: 1.5vh; }
+
         .ligera * { animation: none !important; box-shadow: none !important; }
         #cae { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
         #cae i { position: absolute; top: -4vh; animation: cae linear infinite; }
-        #cae .copo { font-style: normal; font-size: 4.5vh; color: #fff; opacity: 0.55; top: -8vh; }
+        #cae .copo { font-style: normal; font-size: 6vh; color: #fff; opacity: 0.75; top: -8vh; }
         #cae .sube { animation-direction: reverse; }
         #dibujo { position: absolute; left: 0; right: 0; bottom: 2.5vh; font-size: 8vh; line-height: 1; white-space: nowrap; }
         #cae .papel { width: 1.6vh; height: 2.6vh; animation-iteration-count: 1; animation-fill-mode: forwards; }
@@ -96,6 +110,7 @@
             <div id="dibujo"></div>
         </div>
         <div id="derecha">
+            <div id="marca"></div>
             <div id="titulo"></div>
             <div id="tablero"></div>
         </div>
@@ -121,11 +136,12 @@
 
     <div id="victoria" class="capa centro oscuro">
         <div id="emoji"></div>
-        <h1>¡TENEMOS GANADOR!</h1>
+        <h1 id="victoria-titulo">¡TENEMOS GANADOR!</h1>
         <p id="premio" style="font-size:5.5vh"></p>
         <table id="carton"></table>
     </div>
 
+    <div id="decorado"></div>
     <div id="cae"></div>
     <div id="reacciones"></div>
     <div id="corte">⚠️ Sin conexión. Volverá sola.</div>
@@ -181,7 +197,35 @@
         }
 
         // La app manda el aspecto de cada tema: fondo, dibujos que caen y colores del confeti
-        var temaPuesto = '', coloresConfeti = [];
+        var temaPuesto = '', coloresConfeti = [], conTema = false;
+
+        function transparente(hex, cuanto) {
+            var n = parseInt(hex.slice(1), 16);
+            return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + cuanto + ')';
+        }
+
+        function decorar(dibujos, colores) {
+            var caja = $('decorado');
+            vaciar(caja);
+            $('marca').textContent = dibujos[0] || '';
+            var vivos = (colores.length ? colores : COLORES).filter(function (c) { return !/^#(fff|c0c0c0|111)/i.test(c); });
+            $('izquierda').style.borderColor = $('derecha').style.borderColor = dibujos.length ? vivos[0] : '';
+            if (!dibujos.length) return vivos;
+
+            for (var i = 0; i < 30; i++) {
+                var g = crear('i', 'guirnalda', dibujos[i % dibujos.length]);
+                g.style.left = ((i % 15) + 0.5) * 100 / 15 + '%';
+                g.style[i < 15 ? 'top' : 'bottom'] = (i % 2 ? 1.2 : 0.4) + 'vh';
+                caja.appendChild(g);
+            }
+            for (var e = 0; e < 4; e++) {
+                var d = crear('i', 'esquina', dibujos[e % dibujos.length]);
+                d.style[e < 2 ? 'top' : 'bottom'] = '7vh';
+                d.style[e % 2 ? 'right' : 'left'] = '1.2vw';
+                caja.appendChild(d);
+            }
+            return vivos;
+        }
         function aplicarTema(t) {
             // Las versiones viejas de la app solo mandan el nombre
             var navidad = { fondo: ['#2b0710', '#6b1420', '#0f4a2c'], cae: ['•'] };
@@ -191,9 +235,17 @@
             temaPuesto = clave;
 
             var f = estilo.fondo || [], cae = estilo.cae || [];
-            document.body.style.background = f[2] ? 'linear-gradient(135deg, ' + f[0] + ' 0%, ' + f[1] + ' 50%, ' + f[2] + ' 100%)' : '';
             coloresConfeti = estilo.colores || [];
-            $('dibujo').textContent = cae[0] === '•' ? '🎅⛄🎁' : cae.slice(0, 3).join('');
+            conTema = cae.length > 0;
+            var dibujos = cae[0] === '•' ? ['🎄', '🎅', '⛄', '🎁', '⭐'] : cae;
+            var vivos = decorar(dibujos, coloresConfeti);
+            var fondo = !f[2] ? '' : 'linear-gradient(135deg, ' + f[0] + ' 0%, ' + f[1] + ' 50%, ' + f[2] + ' 100%)';
+            // Dos focos con los colores vivos del tema
+            if (conTema && fondo) fondo = 'radial-gradient(circle at 0% 100%, ' + transparente(vivos[0], 0.6) + ', ' + transparente(vivos[0], 0) + ' 55%), '
+                + 'radial-gradient(circle at 100% 0%, ' + transparente(vivos[1] || vivos[0], 0.45) + ', ' + transparente(vivos[1] || vivos[0], 0) + ' 50%), ' + fondo;
+            document.body.style.background = fondo;
+            ['qr', 'marcador', 'victoria'].forEach(function (capa) { $(capa).style.background = conTema ? fondo : ''; });
+            $('dibujo').textContent = dibujos.slice(0, 3).join('');
 
             var caja = $('cae'), copos = caja.querySelectorAll('.copo');
             for (var i = 0; i < copos.length; i++) caja.removeChild(copos[i]);
@@ -226,8 +278,8 @@
 
         function pintar(t) {
             var bolas = t.bolas || [], n = bolas[bolas.length - 1];
-            document.body.className = ligera ? 'ligera' : '';
             aplicarTema(t);
+            document.body.className = (ligera ? 'ligera ' : '') + (conTema ? 'tema ' : '') + (t.pantalla === 'juego' ? '' : 'fuera');
             mostrar(t.pantalla);
 
             $('numero').textContent = n || '--';
@@ -296,6 +348,7 @@
             if (!premio) return;
 
             $('emoji').textContent = premio.emoji;
+            $('victoria-titulo').textContent = premio.titulo || '¡TENEMOS GANADOR!';
             $('premio').textContent = premio.texto;
             var filas = premio.filas || [], numeros = premio.numeros || [];
             vaciar($('carton'));
@@ -320,6 +373,17 @@
                 vistas[id] = todas[id].t;
                 if (antes && antes[id] !== todas[id].t) reaccion(todas[id]);
             }
+        }
+
+        // Si Firebase lo rechaza deja de escuchar para siempre: hay que volver a pedirlo
+        function escucharReacciones() {
+            var ref = db.ref('Salas/' + salaActual + '/Reacciones');
+            if (refReacciones) refReacciones.off();
+            refReacciones = ref;
+            vistas = null;
+            ref.on('value', function (s) { reacciones(s.val()); }, function () {
+                setTimeout(function () { if (refReacciones === ref) escucharReacciones(); }, 15000);
+            });
         }
 
         function reaccion(r) {
@@ -347,13 +411,10 @@
             if (e.sala === salaActual) return;
 
             if (refTele) refTele.off();
-            if (refReacciones) refReacciones.off();
             salaActual = e.sala;
             refTele = db.ref('Salas/' + e.sala + '/Tele');
             refTele.on('value', function (s) { if (s.val()) pintar(s.val()); });
-            vistas = null;
-            refReacciones = db.ref('Salas/' + e.sala + '/Reacciones');
-            refReacciones.on('value', function (s) { reacciones(s.val()); }, function () { }); // Sin permiso, no hay reacciones y ya está
+            escucharReacciones();
         });
 
         // Al arrancar tarda un poco en conectar: solo avisa si el corte dura
