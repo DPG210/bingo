@@ -13,7 +13,6 @@
             color: #f3f7fa;
             background: linear-gradient(135deg, #06131a 0%, #0b3948 50%, #173f52 100%);
         }
-        body.navidad { background: linear-gradient(135deg, #2b0710 0%, #6b1420 50%, #0f4a2c 100%); }
         .capa { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none; }
         .centro { align-items: center; justify-content: center; text-align: center; flex-direction: column; }
         .oscuro { background: rgba(8, 26, 34, 0.95); }
@@ -68,7 +67,9 @@
         .ligera * { animation: none !important; box-shadow: none !important; }
         #cae { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
         #cae i { position: absolute; top: -4vh; animation: cae linear infinite; }
-        #cae .copo { width: 1.1vh; height: 1.1vh; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
+        #cae .copo { font-style: normal; font-size: 4.5vh; color: #fff; opacity: 0.55; top: -8vh; }
+        #cae .sube { animation-direction: reverse; }
+        #dibujo { position: absolute; left: 0; right: 0; bottom: 2.5vh; font-size: 8vh; line-height: 1; white-space: nowrap; }
         #cae .papel { width: 1.6vh; height: 2.6vh; animation-iteration-count: 1; animation-fill-mode: forwards; }
         @keyframes cae { to { transform: translate(4vh, 108vh) rotate(700deg); } }
         #corte { display: none; position: absolute; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: 3vh; color: #ffd700; }
@@ -88,6 +89,7 @@
             <div id="frase"></div>
             <div id="contador"></div>
             <div id="ultimas"></div>
+            <div id="dibujo"></div>
         </div>
         <div id="derecha">
             <div id="titulo"></div>
@@ -172,21 +174,34 @@
             }
         }
 
-        function llenarNieve(si) {
-            var cae = $('cae'), copos = cae.querySelectorAll('.copo');
-            if (si === copos.length > 0) return;
-            for (var i = 0; i < copos.length; i++) cae.removeChild(copos[i]);
-            for (var j = 0; si && j < 30; j++) {
-                var c = crear('i', 'copo');
+        // La app manda el aspecto de cada tema: fondo, dibujos que caen y colores del confeti
+        var temaPuesto = '', coloresConfeti = [];
+        function aplicarTema(t) {
+            // Las versiones viejas de la app solo mandan el nombre
+            var navidad = { fondo: ['#2b0710', '#6b1420', '#0f4a2c'], cae: ['•'] };
+            var estilo = t.estilo || (t.tema === 'navidad' ? navidad : {});
+            var clave = JSON.stringify(estilo);
+            if (clave === temaPuesto) return;
+            temaPuesto = clave;
+
+            var f = estilo.fondo || [], cae = estilo.cae || [];
+            document.body.style.background = f[2] ? 'linear-gradient(135deg, ' + f[0] + ' 0%, ' + f[1] + ' 50%, ' + f[2] + ' 100%)' : '';
+            coloresConfeti = estilo.colores || [];
+            $('dibujo').textContent = cae[0] === '•' ? '🎅⛄🎁' : cae.slice(0, 3).join('');
+
+            var caja = $('cae'), copos = caja.querySelectorAll('.copo');
+            for (var i = 0; i < copos.length; i++) caja.removeChild(copos[i]);
+            for (var j = 0; cae.length && !ligera && j < 24; j++) {
+                var c = crear('i', 'copo' + (estilo.sube ? ' sube' : ''), cae[j % cae.length]);
                 c.style.left = Math.random() * 100 + '%';
                 c.style.animationDuration = 8 + Math.random() * 9 + 's';
                 c.style.animationDelay = -Math.random() * 15 + 's';
-                cae.appendChild(c);
+                caja.appendChild(c);
             }
         }
 
-        function confeti(navidad) {
-            var colores = navidad ? ['#e63946', '#2a9d4a', '#ffd700', '#ffffff'] : COLORES;
+        function confeti() {
+            var colores = coloresConfeti.length ? coloresConfeti : COLORES;
             for (var i = 0; i < 90; i++) {
                 var p = crear('i', 'papel');
                 p.style.left = Math.random() * 100 + '%';
@@ -205,9 +220,8 @@
 
         function pintar(t) {
             var bolas = t.bolas || [], n = bolas[bolas.length - 1];
-            var navidad = t.tema === 'navidad';
-            document.body.className = (navidad ? 'navidad' : '') + (ligera ? ' ligera' : '');
-            llenarNieve(navidad && !ligera);
+            document.body.className = ligera ? 'ligera' : '';
+            aplicarTema(t);
             mostrar(t.pantalla);
 
             $('numero').textContent = n || '--';
@@ -239,7 +253,7 @@
             gente.forEach(function (g) { $('jugadores').appendChild(crear('span', '', g)); });
 
             pintarMarcador(t.marcador || []);
-            pintarPremio(t.premio, navidad);
+            pintarPremio(t.premio);
         }
 
         function pintarMarcador(lista) {
@@ -256,7 +270,7 @@
             });
         }
 
-        function pintarPremio(premio, navidad) {
+        function pintarPremio(premio) {
             var clave = premio ? JSON.stringify(premio) : null;
             if (clave === premioVisto) return;
             premioVisto = clave;
@@ -275,7 +289,7 @@
                 }
                 $('carton').appendChild(tr);
             });
-            if (!ligera) confeti(navidad);
+            if (!ligera) confeti();
         }
 
         var codigo = leerCodigo(), refTele = null, salaActual = null;
