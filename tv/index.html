@@ -284,8 +284,9 @@
             $('marcador-titulo').textContent = cierre ? cierre.titulo : '🏆 MARCADOR DE LA NOCHE';
             $('cierre').textContent = cierre ? cierre.texto : '';
             $('cierre').style.display = cierre ? 'block' : 'none';
-            if (cierre && !cierreVisto && !ligera) confeti();
-            cierreVisto = !!cierre;
+            var fiesta = !!cierre && cierre.fiesta !== false; // El historial usa lo mismo, sin confeti
+            if (fiesta && !cierreVisto && !ligera) confeti();
+            cierreVisto = fiesta;
         }
 
         function pintarPremio(premio) {
