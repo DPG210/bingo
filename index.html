@@ -217,6 +217,63 @@
             text-shadow: 0 1px 0 rgba(255,255,255,0.6);
         }
 
+        /* El dibujo arriba y el número debajo: se tienen que leer los dos */
+        .con-dibujo .cell { isolation: isolate; }
+        .con-dibujo .marked { align-items: flex-end; background: #cdb8ea; color: #000; font-size: 1rem; line-height: 1.15; text-shadow: 1px 0 #fff, -1px 0 #fff, 0 1px #fff, 0 -1px #fff; }
+        .con-dibujo .marked::after { content: var(--marca); z-index: -1; top: 2px; font-size: 1.3rem; line-height: 1.1; text-shadow: none; color: #000; }
+
+        /* Ayuda: ha salido y está sin tachar */
+        .ayuda .cell.salida:not(.marked) { background: #ffd700; box-shadow: inset 0 0 0 3px var(--dark); }
+        .opciones { display: flex; flex-direction: column; gap: 8px; }
+        .opciones label { min-height: 48px; padding: 6px 16px; cursor: pointer; }
+        .titulo-opcion { margin: 16px 0 8px; color: var(--muted); font-weight: bold; }
+
+        .cell:not(.empty):not(.marked) { background: var(--carton, #fff); }
+        .grande .carton-card { padding: 6px; }
+        .grande .grid { gap: 3px; padding: 4px; }
+        .grande .cell { font-size: 1.45rem; aspect-ratio: 0.68; }
+        .grande.con-dibujo .marked { font-size: 1.25rem; }
+
+        .reacciones { display: flex; gap: 8px; justify-content: center; align-items: center; margin-bottom: 8px; }
+        .reacciones button { width: 52px; height: 48px; font-size: 1.6rem; border: none; border-radius: 12px; background: rgba(255,255,255,0.1); cursor: pointer; }
+        .reacciones button:disabled { opacity: 0.35; }
+
+        /* Cantar siempre a mano, aunque se esté mirando el último cartón */
+        #game-screen { padding-bottom: 170px; }
+        .barra {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 15;
+            padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+            background: #0c1821;
+            border-top: 1px solid var(--border);
+        }
+        .barra .aviso-ronda { margin-bottom: 8px; padding: 10px; }
+        .barra-botones { display: flex; gap: 12px; align-items: center; max-width: 500px; margin: 0 auto; }
+        .barra .btn { min-height: 56px; margin: 0; color: #06131a; font-size: 1.15rem; box-shadow: none; }
+        .barra .btn-linea { background: #00d27b; }
+        .barra .btn-bingo { background: #c648ff; }
+        .barra .last-ball { flex: none; width: 64px; height: 64px; margin: 0; font-size: 1.8rem; }
+        .barra .apunto { background: #ffd700; color: #06131a; }
+
+        #corte {
+            position: fixed;
+            left: 10px;
+            right: 10px;
+            top: 10px;
+            z-index: 20;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 12px;
+            border-radius: 14px;
+            background: #ffd700;
+            color: #06131a;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
         .historial { display: flex; gap: 8px; justify-content: center; min-height: 38px; margin-bottom: 10px; }
         .historial span {
             width: 38px;
@@ -275,7 +332,7 @@
         }
         .emojis button.active { border-color: var(--accent); background: rgba(198, 72, 255, 0.22); }
 
-        .nieve { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+        .nieve { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
         .nieve i {
             position: absolute;
             top: -40px;
@@ -311,6 +368,7 @@
 </head>
 <body>
     <div class="nieve" id="nieve" aria-hidden="true"></div>
+    <div id="corte" class="hidden" role="status">⚠️ Sin conexión: no te llegan las bolas. Volverá sola.</div>
     <div id="login-screen">
         <div class="login-box">
             <h2 style="color: var(--accent)">BINGO</h2>
@@ -388,17 +446,36 @@
             <button class="btn btn-bingo" onclick="cartonesAlAzar()">OTROS AL AZAR</button>
             <button class="btn btn-secondary" onclick="elegirCartones()">ELEGIR CUÁNTOS Y FAVORITOS</button>
         </div>
-        <div id="respuesta" class="aviso-ronda respuesta hidden" role="status"></div>
-        <div style="display:flex; gap:10px; max-width:500px; margin:auto; margin-bottom:10px;">
-            <button id="BtnLinea" class="btn btn-linea" onclick="cantar('LÍNEA')">LÍNEA</button>
-            <button id="BtnBingo" class="btn btn-bingo" onclick="cantar('BINGO')">BINGO</button>
+        <div class="barra">
+            <div id="respuesta" class="aviso-ronda respuesta hidden" role="status"></div>
+            <div id="apunto" class="aviso-ronda apunto hidden" role="status"></div>
+            <div class="barra-botones">
+                <button id="BtnLinea" class="btn btn-linea" onclick="cantar('LÍNEA')">LÍNEA</button>
+                <div class="last-ball" id="last-ball" aria-label="Última bola">--</div>
+                <button id="BtnBingo" class="btn btn-bingo" onclick="cantar('BINGO')">BINGO</button>
+            </div>
         </div>
-        <div class="last-ball" id="last-ball">--</div>
         <div class="historial" id="historial" aria-label="Bolas anteriores"></div>
         <details class="todas-bolas">
             <summary id="contador-bolas">Ver todas las bolas (0/90)</summary>
             <div class="tablero" id="tablero"></div>
         </details>
+        <details class="todas-bolas">
+            <summary>Personalizar mis cartones</summary>
+            <div class="carton-checks opciones">
+                <label><input type="checkbox" id="ayuda" onchange="cambiarAyuda(this.checked)">Señalar los que me falta tachar</label>
+                <label><input type="checkbox" id="avisar-apunto" onchange="cambiarAvisoApunto(this.checked)">Avisarme cuando me falte 1</label>
+                <label><input type="checkbox" id="grande" onchange="cambiarGrande(this.checked)">Números más grandes</label>
+            </div>
+            <p class="titulo-opcion">Con qué tacho</p>
+            <div class="emojis" id="marcas"></div>
+            <p class="titulo-opcion">Color del cartón</p>
+            <div class="emojis" id="colores"></div>
+        </details>
+        <div id="reacciones" class="hidden">
+            <p class="titulo-opcion" id="reacciones-texto" role="status">Mandar a la tele</p>
+            <div class="reacciones" id="reacciones-botones"></div>
+        </div>
         <div class="cartones-wrap" id="cartones-container"></div>
         <p id="info-player" style="color: #888; margin-top:15px;"></p>
     </div>
@@ -490,6 +567,138 @@
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('setup-screen').classList.add('hidden');
             document.getElementById('game-screen').style.display = 'block';
+            window.scrollTo(0, 0);
+            despierta();
+        }
+
+        // Que el móvil no se apague durante la partida, si el navegador lo permite
+        function despierta() {
+            const jugando = document.getElementById('game-screen').style.display === 'block';
+            if (jugando && !document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { });
+        }
+        document.addEventListener('visibilitychange', despierta);
+
+        function cambiarAyuda(activa) {
+            localStorage.setItem('bingo_ayuda', activa ? '1' : '');
+            document.getElementById('cartones-container').classList.toggle('ayuda', activa);
+        }
+
+        const MARCAS = {
+            'X': 'Equis', '🎃': 'Calabaza', '💀': 'Calavera', '👻': 'Fantasma', '🎄': 'Árbol de Navidad',
+            '⭐': 'Estrella', '❤️': 'Corazón', '🍀': 'Trébol', '⚽': 'Balón', '💋': 'Beso'
+        };
+        function ponerMarca(marca) {
+            if (!MARCAS[marca]) marca = 'X';
+            localStorage.setItem('bingo_marca', marca);
+            const cartones = document.getElementById('cartones-container');
+            cartones.classList.toggle('con-dibujo', marca !== 'X');
+            cartones.style.setProperty('--marca', `"${marca}"`);
+            const caja = document.getElementById('marcas');
+            caja.innerHTML = '';
+            Object.keys(MARCAS).forEach(m => {
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.textContent = m;
+                boton.style.color = '#fff';
+                boton.setAttribute('aria-label', MARCAS[m]);
+                boton.setAttribute('aria-pressed', m === marca);
+                boton.classList.toggle('active', m === marca);
+                boton.onclick = () => ponerMarca(m);
+                caja.appendChild(boton);
+            });
+        }
+
+        // Claros, para que el número se lea
+        const COLORES_CARTON = { '#ffffff': 'Blanco', '#ffd3e2': 'Rosa', '#ffdcc0': 'Melocotón', '#c9f2d4': 'Verde', '#c9e3ff': 'Azul' };
+        function ponerColor(color) {
+            if (!COLORES_CARTON[color]) color = '#ffffff';
+            localStorage.setItem('bingo_color', color);
+            document.getElementById('cartones-container').style.setProperty('--carton', color);
+
+            const caja = document.getElementById('colores');
+            caja.innerHTML = '';
+            Object.keys(COLORES_CARTON).forEach(c => {
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.textContent = c === color ? '✓' : '';
+                boton.style.background = c;
+                boton.style.color = '#06131a';
+                boton.setAttribute('aria-label', COLORES_CARTON[c]);
+                boton.setAttribute('aria-pressed', c === color);
+                boton.classList.toggle('active', c === color);
+                boton.onclick = () => ponerColor(c);
+                caja.appendChild(boton);
+            });
+        }
+
+        function cambiarGrande(activa) {
+            localStorage.setItem('bingo_grande', activa ? '1' : '');
+            document.getElementById('cartones-container').classList.toggle('grande', activa);
+        }
+
+        let avisarApunto = false;
+        let apuntoVisto = '';
+        function cambiarAvisoApunto(activa) {
+            localStorage.setItem('bingo_apunto', activa ? '1' : '');
+            avisarApunto = activa;
+            revisarApunto();
+        }
+
+        // Cuenta las bolas que han salido, no lo tachado
+        function revisarApunto() {
+            const faltaUno = grupos => [...new Set(grupos
+                .map(g => g.filter(n => !bolasSalidas.has(n)))
+                .filter(f => f.length === 1).map(f => f[0]))].sort((a, b) => a - b);
+            const cartones = numerosDeCartones();
+            const bingo = faltaUno(cartones.map(c => c.flat()));
+            const linea = lineaGanada ? [] : faltaUno(cartones.flat());
+            const premio = bingo.length ? 'el BINGO' : 'la LÍNEA';
+            const numeros = bingo.length ? bingo : linea;
+            const texto = avisarApunto && numeros.length ? `😱 ¡Te falta 1 para ${premio}: el ${numeros.join(' o el ')}!` : '';
+
+            const caja = document.getElementById('apunto');
+            caja.classList.toggle('hidden', !texto);
+            if (texto === apuntoVisto) return;
+            apuntoVisto = texto;
+            caja.textContent = texto;
+            if (texto && navigator.vibrate) navigator.vibrate(150);
+        }
+
+        const REACCIONES = ['😂', '😱', '🤬', '👏', '❤️'];
+        function pintarReacciones() {
+            const caja = document.getElementById('reacciones-botones');
+            REACCIONES.forEach(r => {
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.textContent = r;
+                boton.setAttribute('aria-label', `Mandar ${r} a la tele`);
+                boton.onclick = () => reaccionar(r);
+                caja.appendChild(boton);
+            });
+        }
+
+        // Una cada 4 segundos: que no tapen la tele
+        function reaccionar(reaccion) {
+            const botones = document.querySelectorAll('#reacciones-botones button');
+            const texto = document.getElementById('reacciones-texto');
+            botones.forEach(b => b.disabled = true);
+            texto.textContent = `${reaccion} ¡Mira la tele!`;
+            setTimeout(() => {
+                botones.forEach(b => b.disabled = false);
+                texto.textContent = 'Mandar a la tele';
+            }, 4000);
+            db.ref(`Salas/${sala}/Reacciones/${localStorage.getItem(`bingo_id_${sala}`)}`).set({
+                nick: miNick,
+                emoji: miEmoji,
+                r: reaccion,
+                t: firebase.database.ServerValue.TIMESTAMP
+            }).catch(() => { texto.textContent = 'No se ha podido enviar'; });
+        }
+
+        let bolasSalidas = new Set();
+        function marcarSalidas() {
+            document.querySelectorAll('#cartones-container .cell').forEach(celda =>
+                celda.classList.toggle('salida', bolasSalidas.has(Number(celda.textContent))));
         }
 
         function aplicarEstadoLinea() {
@@ -567,7 +776,9 @@
                 .map(n => `<span>${Number(n)}</span>`).join('');
             document.getElementById('contador-bolas').innerText = `Ver todas las bolas (${bolas.length}/90)`;
 
-            const salidas = new Set(bolas);
+            const salidas = bolasSalidas = new Set(bolas);
+            marcarSalidas();
+            revisarApunto();
             document.getElementById('tablero').innerHTML = Array.from({ length: 90 }, (_, i) =>
                 `<span class="${salidas.has(i + 1) ? 'salida' : ''}">${i + 1}</span>`).join('');
         }
@@ -893,6 +1104,7 @@
                 cont.appendChild(wrapper);
                 render(matrix, grid, key);
             });
+            revisarApunto();
             registrarJugador();
         }
 
@@ -1006,6 +1218,7 @@
                 }
                 cont.appendChild(div);
             }));
+            marcarSalidas();
         }
 
         function cantar(tipo) {
@@ -1031,13 +1244,38 @@
             if (partida.ronda !== ronda || localStorage.getItem(rondaKey) === null) cambiarRonda(partida.ronda);
             lineaGanada = !!partida.linea;
             hayTele = !!partida.tele;
+            document.getElementById('reacciones').classList.toggle('hidden', !hayTele);
             aplicarTema(partida);
             aplicarEstadoLinea();
             mostrarBolas(partida.bolas || []);
             if ((partida.bolas || []).length) mantenerCartones(); // Ya ha empezado: se queda con los que tiene
         });
 
+        // Al arrancar tarda un poco en conectar: solo avisa si el corte dura
+        let conectado = false;
+        let corteTimer = null;
+        function revisarConexion() {
+            clearTimeout(corteTimer);
+            const caja = document.getElementById('corte');
+            caja.classList.add('hidden');
+            if (!conectado || navigator.onLine === false) corteTimer = setTimeout(() => caja.classList.remove('hidden'), 6000);
+        }
+        db.ref('.info/connected').on('value', snap => { conectado = !!snap.val(); revisarConexion(); });
+        window.addEventListener('online', revisarConexion);
+        window.addEventListener('offline', revisarConexion);
+
         (function iniciarAplicacion() {
+            const ayuda = !!localStorage.getItem('bingo_ayuda');
+            document.getElementById('ayuda').checked = ayuda;
+            cambiarAyuda(ayuda);
+            ponerMarca(localStorage.getItem('bingo_marca'));
+            ponerColor(localStorage.getItem('bingo_color'));
+            const grande = !!localStorage.getItem('bingo_grande');
+            document.getElementById('grande').checked = grande;
+            cambiarGrande(grande);
+            avisarApunto = !!localStorage.getItem('bingo_apunto');
+            document.getElementById('avisar-apunto').checked = avisarApunto;
+            pintarReacciones();
             setupKey = buildSetupKey();
             mostrarBolas([]);
             pintarEmojis();

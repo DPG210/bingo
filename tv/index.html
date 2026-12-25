@@ -72,6 +72,10 @@
         #dibujo { position: absolute; left: 0; right: 0; bottom: 2.5vh; font-size: 8vh; line-height: 1; white-space: nowrap; }
         #cae .papel { width: 1.6vh; height: 2.6vh; animation-iteration-count: 1; animation-fill-mode: forwards; }
         @keyframes cae { to { transform: translate(4vh, 108vh) rotate(700deg); } }
+        .reaccion { position: absolute; bottom: 5vh; width: 30vh; margin-left: -15vh; text-align: center; animation: reaccion 3.5s ease-out; }
+        .reaccion div { font-size: 18vh; line-height: 1.2; }
+        .reaccion span { display: inline-block; padding: 0.6vh 2vh; border-radius: 3vh; background: #0b3948; font-size: 3.4vh; font-weight: bold; white-space: nowrap; }
+        @keyframes reaccion { from { transform: translateY(30vh); } 20% { transform: translateY(-6vh); } 30% { transform: none; } to { transform: none; } }
         #corte { display: none; position: absolute; bottom: 1vh; left: 0; right: 0; text-align: center; font-size: 3vh; color: #ffd700; }
     </style>
 </head>
@@ -110,7 +114,8 @@
     </div>
 
     <div id="marcador" class="capa centro oscuro">
-        <h1>🏆 MARCADOR DE LA NOCHE</h1>
+        <h1 id="marcador-titulo">🏆 MARCADOR DE LA NOCHE</h1>
+        <p id="cierre" class="suave"></p>
         <div id="filas"></div>
     </div>
 
@@ -122,6 +127,7 @@
     </div>
 
     <div id="cae"></div>
+    <div id="reacciones"></div>
     <div id="corte">⚠️ Sin conexión. Volverá sola.</div>
 
     <script src="../lib/firebase-app-compat.js"></script>
@@ -233,6 +239,7 @@
             }
             ultima = n;
             $('frase').textContent = t.frase || '';
+            $('frase').style.fontSize = (t.frase || '').length > 38 ? '2.9vh' : ''; // Los chistes son largos
             $('contador').textContent = 'Bolas: ' + bolas.length + '/90';
             $('titulo').textContent = t.titulo || '';
             $('titulo').className = t.apunto ? 'apunto' : '';
@@ -253,6 +260,7 @@
             gente.forEach(function (g) { $('jugadores').appendChild(crear('span', '', g)); });
 
             pintarMarcador(t.marcador || []);
+            pintarCierre(t.cierre);
             pintarPremio(t.premio);
         }
 
@@ -268,6 +276,16 @@
                 fila.appendChild(crear('span', 'puntos', p.Puntos + ' pt'));
                 $('filas').appendChild(fila);
             });
+        }
+
+        // Fin de la noche: el mismo marcador, con el ganador en grande
+        var cierreVisto = false;
+        function pintarCierre(cierre) {
+            $('marcador-titulo').textContent = cierre ? cierre.titulo : '🏆 MARCADOR DE LA NOCHE';
+            $('cierre').textContent = cierre ? cierre.texto : '';
+            $('cierre').style.display = cierre ? 'block' : 'none';
+            if (cierre && !cierreVisto && !ligera) confeti();
+            cierreVisto = !!cierre;
         }
 
         function pintarPremio(premio) {
@@ -292,7 +310,29 @@
             if (!ligera) confeti();
         }
 
-        var codigo = leerCodigo(), refTele = null, salaActual = null;
+        // Lo que mandan los jugadores. La primera lectura son las antiguas: no se enseñan
+        var vistas = null;
+        function reacciones(todas) {
+            var antes = vistas;
+            vistas = {};
+            for (var id in todas || {}) {
+                vistas[id] = todas[id].t;
+                if (antes && antes[id] !== todas[id].t) reaccion(todas[id]);
+            }
+        }
+
+        function reaccion(r) {
+            var caja = $('reacciones');
+            if (caja.children.length > 4) caja.removeChild(caja.firstChild);
+            var e = crear('div', 'reaccion');
+            e.style.left = 15 + Math.random() * 70 + '%';
+            e.appendChild(crear('div', '', r.r));
+            e.appendChild(crear('span', '', (r.emoji || '') + ' ' + (r.nick || '')));
+            caja.appendChild(e);
+            setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 3500);
+        }
+
+        var codigo = leerCodigo(), refTele = null, refReacciones = null, salaActual = null;
         hacerTablero();
         $('codigo').textContent = codigo;
         mostrar('espera');
@@ -306,9 +346,13 @@
             if (e.sala === salaActual) return;
 
             if (refTele) refTele.off();
+            if (refReacciones) refReacciones.off();
             salaActual = e.sala;
             refTele = db.ref('Salas/' + e.sala + '/Tele');
             refTele.on('value', function (s) { if (s.val()) pintar(s.val()); });
+            vistas = null;
+            refReacciones = db.ref('Salas/' + e.sala + '/Reacciones');
+            refReacciones.on('value', function (s) { reacciones(s.val()); }, function () { }); // Sin permiso, no hay reacciones y ya está
         });
 
         // Al arrancar tarda un poco en conectar: solo avisa si el corte dura
