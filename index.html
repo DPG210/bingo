@@ -267,6 +267,8 @@
         #salida-numero { font-size: 11rem; line-height: 1.1; font-weight: bold; color: #ffd700; }
         #salida-texto { font-size: 1.6rem; font-weight: bold; white-space: pre-line; }
 
+        .precio { margin: 12px 0 0; color: #ffd700; font-size: 1.15rem; font-weight: bold; }
+
         .voz { display: flex; gap: 8px; justify-content: center; }
         .voz button { min-height: 48px; padding: 8px 14px; border: none; border-radius: 12px; background: #1e5b6e; color: #fff; font-size: 1rem; font-weight: bold; cursor: pointer; }
         .voz button.grabando { background: #ff4b4b; color: #06131a; }
@@ -414,6 +416,7 @@
                     <button class="btn btn-secondary btn-small btn-choice" id="carton-btn-2" onclick="seleccionarCartones(2)">2</button>
                     <button class="btn btn-secondary btn-small btn-choice" id="carton-btn-3" onclick="seleccionarCartones(3)">3</button>
                 </div>
+                <p id="precio-carton" class="precio hidden"></p>
             </div>
 
             <div id="favorites-section" class="section hidden">
@@ -453,6 +456,7 @@
                     <label><input type="checkbox" id="sin-repetir">No repetir números entre mis cartones</label>
                 </div>
 
+                <p id="precio-total" class="precio hidden" style="margin: 0 0 12px;" role="status"></p>
                 <button class="btn btn-bingo" onclick="comenzarPartida()">JUGAR</button>
             </div>
         </div>
@@ -461,6 +465,7 @@
     <div id="game-screen">
         <div id="aviso-ronda" class="aviso-ronda elegir-cartones hidden" role="status">
             <p>¡Partida nueva! ¿Qué cartones quieres?</p>
+            <p id="precio-ronda" class="precio hidden"></p>
             <button class="btn btn-linea" onclick="mantenerCartones()">MANTENER LOS MÍOS</button>
             <button class="btn btn-bingo" onclick="cartonesAlAzar()">OTROS AL AZAR</button>
             <button class="btn btn-secondary" onclick="elegirCartones()">ELEGIR CUÁNTOS Y FAVORITOS</button>
@@ -1150,8 +1155,20 @@
             localStorage.setItem(setupKey || buildSetupKey(), JSON.stringify(payload));
         }
 
+        // Lo pone quien lleva el mando. Sin precio no se enseña nada
+        let precio = 0;
+        function pintarPrecio() {
+            const euros = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+            const mios = `${numCartones} ${numCartones === 1 ? 'cartón' : 'cartones'}: ${euros(precio * numCartones)}`;
+            document.getElementById('precio-carton').textContent = `Cada cartón: ${euros(precio)}`;
+            document.getElementById('precio-total').textContent = mios;
+            document.getElementById('precio-ronda').textContent = `Tienes ${mios}`;
+            ['precio-carton', 'precio-total', 'precio-ronda'].forEach(id => document.getElementById(id).classList.toggle('hidden', !precio));
+        }
+
         function seleccionarCartones(cantidad) {
             numCartones = cantidad;
+            pintarPrecio();
             document.getElementById('favorites-section').classList.remove('hidden');
             document.getElementById('favorites-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -1289,6 +1306,7 @@
                 cont.appendChild(wrapper);
                 render(matrix, grid, key);
             });
+            pintarPrecio();
             revisarApunto();
             registrarJugador();
         }
@@ -1446,6 +1464,8 @@
             if (partida.ronda !== ronda || localStorage.getItem(rondaKey) === null) cambiarRonda(partida.ronda);
             lineaGanada = !!partida.linea;
             hayTele = !!partida.tele;
+            precio = Number(partida.precio) || 0;
+            pintarPrecio();
             document.getElementById('reacciones').classList.toggle('hidden', !hayTele);
             aplicarTema(partida);
             mostrarBolas(partida.bolas || []);
