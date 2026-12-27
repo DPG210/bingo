@@ -45,6 +45,15 @@
             color: #48cae4; font-weight: bold; font-size: 4vh; display: flex; align-items: center; justify-content: center; }
         #tablero .sale { background: #ffd700; color: #000; box-shadow: 0 0 2vh rgba(255, 215, 0, 0.7); }
 
+        #carrera { position: absolute; left: 1.5vw; right: 1.5vw; bottom: 1.5vh; }
+        .corredor { position: relative; height: 5vh; line-height: 5vh; font-size: 3.2vh; font-weight: bold; text-align: left; }
+        .corredor span { display: block; width: 14vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .corredor div { position: absolute; left: 15vw; right: 6vh; top: 0; bottom: 0; }
+        .corredor u { position: absolute; left: 0; right: 0; top: 2.4vh; height: 0.4vh; border-radius: 1vh; background: #56656f; }
+        .corredor i { position: absolute; top: 0; margin-left: -2vh; font-style: normal; font-size: 3.8vh; }
+        .corredor b { position: absolute; right: 0; top: 0; font-size: 3.6vh; }
+        .con-carrera #tablero div { font-size: 3.3vh; border-radius: 1vh; }
+
         #aviso { display: none; position: absolute; left: 12vw; right: 12vw; top: 36vh; padding: 5vh; border-radius: 4vh; text-align: center;
             background: #0b3948; border: 0.5vh solid #ffd700; font-size: 5.4vh; font-weight: bold; box-shadow: 0 0 8vh #000; }
 
@@ -77,6 +86,12 @@
         .tema #tablero div { background: rgba(0, 0, 0, 0.55); border-color: rgba(255, 255, 255, 0.35); color: #fff; }
         .tema #tablero .sale { background: #ffd700; border-color: #ffd700; color: #000; }
         .tema #dibujo { font-size: 9vh; bottom: 1.5vh; }
+
+        #cartel { background: rgba(8, 26, 34, 0.95); }
+        #cartel-grande { font-size: 42vh; line-height: 1.2; font-weight: bold; color: #ffd700; }
+        #cartel-texto { font-size: 7vh; font-weight: bold; white-space: pre-line; }
+        .salta { animation: salta 0.35s ease-out; }
+        @keyframes salta { from { transform: scale(0.4); } 70% { transform: scale(1.1); } to { transform: none; } }
 
         .ligera * { animation: none !important; box-shadow: none !important; }
         #cae { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
@@ -113,6 +128,7 @@
             <div id="marca"></div>
             <div id="titulo"></div>
             <div id="tablero"></div>
+            <div id="carrera"></div>
         </div>
         <div id="aviso"></div>
     </div>
@@ -139,6 +155,11 @@
         <h1 id="victoria-titulo">¡TENEMOS GANADOR!</h1>
         <p id="premio" style="font-size:5.5vh"></p>
         <table id="carton"></table>
+    </div>
+
+    <div id="cartel" class="capa centro">
+        <div id="cartel-grande"></div>
+        <div id="cartel-texto"></div>
     </div>
 
     <div id="decorado"></div>
@@ -279,7 +300,8 @@
         function pintar(t) {
             var bolas = t.bolas || [], n = bolas[bolas.length - 1];
             aplicarTema(t);
-            document.body.className = (ligera ? 'ligera ' : '') + (conTema ? 'tema ' : '') + (t.pantalla === 'juego' ? '' : 'fuera');
+            var carrera = t.carrera || [];
+            document.body.className = (carrera.length ? 'con-carrera ' : '') + (ligera ? 'ligera ' : '') + (conTema ? 'tema ' : '') + (t.pantalla === 'juego' ? '' : 'fuera');
             mostrar(t.pantalla);
 
             $('numero').textContent = n || '--';
@@ -314,6 +336,36 @@
             pintarMarcador(t.marcador || []);
             pintarCierre(t.cierre);
             pintarPremio(t.premio);
+            pintarCartel(t.cartel);
+            pintarCarrera(carrera);
+        }
+
+        // Cada dibujo avanza un paso por número que ya ha salido. El tablero le hace sitio
+        function pintarCarrera(lista) {
+            vaciar($('carrera'));
+            $('tablero').style.bottom = lista.length ? lista.length * 5 + 2.5 + 'vh' : '';
+            lista.forEach(function (c) {
+                var fila = crear('div', 'corredor'), pista = crear('div'), dibujo = crear('i', '', c.emoji);
+                dibujo.style.left = Math.max(0, 15 - c.faltan) / 15 * 100 + '%';
+                pista.appendChild(crear('u'));
+                pista.appendChild(dibujo);
+                fila.appendChild(crear('span', '', c.nick));
+                fila.appendChild(pista);
+                fila.appendChild(crear('b', '', '🏁'));
+                $('carrera').appendChild(fila);
+            });
+        }
+
+        // Cuenta atrás, lo que se lleva cada premio y falsa alarma
+        function pintarCartel(cartel) {
+            $('cartel').style.display = cartel ? 'flex' : 'none';
+            var grande = cartel ? cartel.grande : '';
+            $('cartel-texto').textContent = cartel ? cartel.texto || '' : '';
+            if ($('cartel-grande').textContent === grande) return;
+            $('cartel-grande').textContent = grande;
+            $('cartel-grande').className = '';
+            void $('cartel-grande').offsetWidth; // Reinicia la animación
+            $('cartel-grande').className = 'salta';
         }
 
         function pintarMarcador(lista) {

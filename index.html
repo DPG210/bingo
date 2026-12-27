@@ -258,6 +258,21 @@
         .barra .last-ball { flex: none; width: 64px; height: 64px; margin: 0; font-size: 1.8rem; }
         .barra .apunto { background: #ffd700; color: #06131a; }
 
+        /* El premio dado: brilla 5 segundos y vuelve a su sitio */
+        #cartones-container .cell.brilla { background: #ffd700; animation: brilla .6s ease-in-out infinite alternate; }
+        #cartones-container .cell.empty.brilla { background: #e8c94a; }
+        @keyframes brilla { from { box-shadow: 0 0 0 0 #ffd700; } to { box-shadow: 0 0 14px 5px #ffd700; } }
+
+        #salida { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(8, 26, 34, 0.94); pointer-events: none; }
+        #salida-numero { font-size: 11rem; line-height: 1.1; font-weight: bold; color: #ffd700; }
+        #salida-texto { font-size: 1.6rem; font-weight: bold; white-space: pre-line; }
+
+        .voz { display: flex; gap: 8px; justify-content: center; }
+        .voz button { min-height: 48px; padding: 8px 14px; border: none; border-radius: 12px; background: #1e5b6e; color: #fff; font-size: 1rem; font-weight: bold; cursor: pointer; }
+        .voz button.grabando { background: #ff4b4b; color: #06131a; }
+        .voz button:disabled { opacity: 0.45; }
+        #voz-estado { min-height: 1.4em; margin: 12px 0 0; }
+
         #corte {
             position: fixed;
             left: 10px;
@@ -347,7 +362,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             .nieve { display: none !important; }
-            .bola-nueva { animation: none; }
+            .bola-nueva, #cartones-container .cell.brilla { animation: none; }
             .confeti { display: none; }
         }
 
@@ -369,6 +384,10 @@
 <body>
     <div class="nieve" id="nieve" aria-hidden="true"></div>
     <div id="corte" class="hidden" role="status">⚠️ Sin conexión: no te llegan las bolas. Volverá sola.</div>
+    <div id="salida" class="hidden" role="status">
+        <div id="salida-numero"></div>
+        <div id="salida-texto"></div>
+    </div>
     <div id="login-screen">
         <div class="login-box">
             <h2 style="color: var(--accent)">BINGO</h2>
@@ -471,6 +490,15 @@
             <div class="emojis" id="marcas"></div>
             <p class="titulo-opcion">Color del cartón</p>
             <div class="emojis" id="colores"></div>
+        </details>
+        <details class="todas-bolas">
+            <summary>🎤 Grabar mi voz para cuando gane</summary>
+            <p style="margin: 0;">Sonará cuando te den el premio por bueno. Tienes 3 segundos.</p>
+            <p class="titulo-opcion">Si gano la LÍNEA</p>
+            <div class="voz" id="voz-linea"></div>
+            <p class="titulo-opcion">Si gano el BINGO</p>
+            <div class="voz" id="voz-bingo"></div>
+            <p id="voz-estado" role="status"></p>
         </details>
         <div id="reacciones" class="hidden">
             <p class="titulo-opcion" id="reacciones-texto" role="status">Mandar a la tele</p>
@@ -665,6 +693,106 @@
         }
 
         const REACCIONES = ['😂', '😱', '🤬', '👏', '❤️'];
+        // La voz se queda en el móvil para otras noches, y se manda a cada sala en la que se juega
+        const SEGUNDOS_VOZ = 3, HZ_VOZ = 16000;
+        const claveVoz = tipo => `bingo_voz_${tipo}`;
+        let grabando = null; // { tipo, parar }: parar es null mientras el navegador pide permiso
+        let rondaVoces = null;
+
+        function estadoVoz(texto) { document.getElementById('voz-estado').textContent = texto; }
+
+        function pintarVoces() {
+            ['linea', 'bingo'].forEach(tipo => {
+                const caja = document.getElementById(`voz-${tipo}`);
+                const voz = localStorage.getItem(claveVoz(tipo));
+                const esta = grabando && grabando.tipo === tipo;
+                caja.innerHTML = '';
+                const boton = (texto, accion, apagado) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = texto;
+                    b.disabled = !!apagado;
+                    b.onclick = accion;
+                    caja.appendChild(b);
+                    return b;
+                };
+                boton(esta ? 'PARAR' : voz ? 'REPETIR' : 'GRABAR', () => esta ? grabando.parar() : grabarVoz(tipo), esta ? !grabando.parar : grabando)
+                    .classList.toggle('grabando', !!esta);
+                if (!voz) return;
+                boton('OÍR', () => new Audio(voz).play().catch(() => estadoVoz('No se ha podido reproducir.')), grabando);
+                boton('BORRAR', () => {
+                    localStorage.removeItem(claveVoz(tipo));
+                    estadoVoz('Borrada.');
+                    pintarVoces();
+                    subirVoces();
+                }, grabando);
+            });
+        }
+
+        async function grabarVoz(tipo) {
+            if (!navigator.mediaDevices || !window.MediaRecorder || !window.OfflineAudioContext)
+                return estadoVoz('Este navegador no deja grabar. Abre la web en Chrome o Safari.');
+            let micro = null;
+            grabando = { tipo, parar: null };
+            pintarVoces();
+            try {
+                micro = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const grabadora = new MediaRecorder(micro);
+                const trozos = [];
+                grabadora.ondataavailable = e => trozos.push(e.data);
+                const fin = new Promise((bien, mal) => { grabadora.onstop = bien; grabadora.onerror = mal; });
+                const parar = () => { if (grabadora.state !== 'inactive') grabadora.stop(); };
+                grabadora.start();
+                const limite = setTimeout(parar, SEGUNDOS_VOZ * 1000);
+                grabando.parar = parar;
+                estadoVoz('Grabando... ¡habla ahora!');
+                pintarVoces();
+                await fin;
+                clearTimeout(limite);
+
+                const datos = await new Blob(trozos, { type: grabadora.mimeType }).arrayBuffer();
+                // Cada navegador graba en un formato: se pasa a WAV, que suena en cualquier sitio
+                const audio = await new OfflineAudioContext(1, 1, HZ_VOZ).decodeAudioData(datos);
+                const muestras = audio.getChannelData(0).slice(0, SEGUNDOS_VOZ * HZ_VOZ);
+                const maximo = muestras.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+                if (maximo < 0.01) throw new Error('silencio');
+                localStorage.setItem(claveVoz(tipo), crearWav(muestras, Math.min(0.9 / maximo, 8)));
+                estadoVoz('Guardada. Pulsa OÍR para escucharla.');
+                subirVoces();
+            } catch (e) {
+                estadoVoz(e.name === 'NotAllowedError' ? 'Sin permiso para usar el micrófono. Actívalo en los ajustes del navegador.'
+                    : e.message === 'silencio' ? 'No se ha oído nada. Acércate y prueba otra vez.'
+                    : 'No se ha podido grabar. Prueba otra vez.');
+            } finally {
+                if (micro) micro.getTracks().forEach(pista => pista.stop());
+                grabando = null;
+                pintarVoces();
+            }
+        }
+
+        function crearWav(muestras, ganancia) {
+            const bytes = new Uint8Array(44 + muestras.length * 2);
+            const v = new DataView(bytes.buffer);
+            const texto = (sitio, t) => [...t].forEach((c, i) => { bytes[sitio + i] = c.charCodeAt(0); });
+            texto(0, 'RIFF'); v.setUint32(4, bytes.length - 8, true); texto(8, 'WAVEfmt ');
+            v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+            v.setUint32(24, HZ_VOZ, true); v.setUint32(28, HZ_VOZ * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+            texto(36, 'data'); v.setUint32(40, muestras.length * 2, true);
+            muestras.forEach((x, i) => v.setInt16(44 + i * 2, x * ganancia * 32767, true));
+            let binario = '';
+            for (let i = 0; i < bytes.length; i += 8192) binario += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            return `data:audio/wav;base64,${btoa(binario)}`;
+        }
+
+        function subirVoces() {
+            const id = localStorage.getItem(`bingo_id_${sala}`);
+            if (!id) return;
+            db.ref(`Salas/${sala}/Voces/${id}`).set({
+                linea: localStorage.getItem(claveVoz('linea')),
+                bingo: localStorage.getItem(claveVoz('bingo'))
+            }).catch(() => estadoVoz('No se ha podido enviar tu voz. No sonará en esta sala.'));
+        }
+
         function pintarReacciones() {
             const caja = document.getElementById('reacciones-botones');
             REACCIONES.forEach(r => {
@@ -704,9 +832,59 @@
 
         function aplicarEstadoLinea() {
             const btnLinea = document.getElementById('BtnLinea');
-            btnLinea.disabled = lineaGanada || esperando.has('LÍNEA');
+            const sinEmpezar = !bolasSalidas.size;
+            btnLinea.disabled = sinEmpezar || lineaGanada || esperando.has('LÍNEA');
             btnLinea.style.opacity = btnLinea.disabled ? '0.45' : '1';
-            document.getElementById('BtnBingo').disabled = esperando.has('BINGO');
+            document.getElementById('BtnBingo').disabled = sinEmpezar || esperando.has('BINGO');
+        }
+
+        // Cuenta atrás a la vez que en la tele. Cada móvil cuenta solo: por la red llegaría a saltos
+        let salidaTimer = null;
+        function contarSalida(salida) {
+            const caja = document.getElementById('salida');
+            if (!salida) {
+                clearInterval(salidaTimer);
+                salidaTimer = null;
+                caja.classList.add('hidden');
+                return;
+            }
+            if (salidaTimer || document.getElementById('game-screen').style.display !== 'block') return;
+
+            let n = 4;
+            const paso = () => {
+                n--;
+                caja.classList.toggle('hidden', n < 1);
+                document.getElementById('salida-numero').textContent = n;
+                if (n > 0 && navigator.vibrate) navigator.vibrate(60);
+            };
+            document.getElementById('salida-texto').textContent = salida.texto || '';
+            paso();
+            salidaTimer = setInterval(paso, 1000);
+        }
+
+        // La fila de la línea o el cartón del bingo, solo a quien ha ganado
+        let brillo = null;
+        let brilloTimer = null;
+        function brillar(tipo) {
+            const sale = fila => fila.every(celda => !celda || bolasSalidas.has(celda.v));
+            for (let c = 0; c < misCartones.length && !brillo; c++) {
+                const filas = [0, 1, 2].filter(f => sale(misCartones[c][f]));
+                if (tipo === 'BINGO' ? filas.length === 3 : filas.length) brillo = { carton: c, filas: tipo === 'BINGO' ? filas : [filas[0]] };
+            }
+            if (!brillo) return;
+            pintarBrillo();
+            document.querySelectorAll('#cartones-container .carton-card')[brillo.carton].scrollIntoView({ block: 'center' });
+            clearTimeout(brilloTimer);
+            brilloTimer = setTimeout(quitarBrillo, 5000);
+        }
+        function quitarBrillo() {
+            brillo = null;
+            pintarBrillo();
+        }
+        function pintarBrillo() {
+            document.querySelectorAll('#cartones-container .grid').forEach((grid, c) =>
+                [...grid.children].forEach((celda, i) =>
+                    celda.classList.toggle('brilla', !!brillo && brillo.carton === c && brillo.filas.includes(Math.floor(i / 9)))));
         }
 
         let respuestaTimer = null;
@@ -755,6 +933,7 @@
                 terminar();
                 if (r.valido) {
                     mostrarRespuesta(`🎉 ¡${tipo} ${tipo === 'BINGO' ? 'válido' : 'válida'}! 🎉`, 'valida', 10);
+                    brillar(tipo);
                     lanzarConfeti();
                     if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
                 } else {
@@ -882,6 +1061,10 @@
                 ronda: ronda,
                 cartones: misCartones.length ? JSON.stringify(numerosDeCartones()) : null
             });
+            // En cada partida: la app las borra al terminar la noche, y puede que se siga jugando
+            if (rondaVoces === ronda || !(localStorage.getItem(claveVoz('linea')) || localStorage.getItem(claveVoz('bingo')))) return;
+            rondaVoces = ronda;
+            subirVoces();
         }
 
         // La app manda el aspecto de cada tema: fondo, dibujos que caen y colores del confeti
@@ -1221,6 +1404,7 @@
                 cont.appendChild(div);
             }));
             avisarRecientes();
+            pintarBrillo();
         }
 
         function cantar(tipo) {
@@ -1251,6 +1435,7 @@
 
             const texto = compartido.tipo === 'BINGO' ? '¡BINGO compartido! También es tuyo' : '¡LÍNEA compartida! También es tuya';
             mostrarRespuesta(`🤝 ${texto} 🎉`, 'valida', 12);
+            brillar(compartido.tipo);
             lanzarConfeti();
             if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
         }
@@ -1263,8 +1448,9 @@
             hayTele = !!partida.tele;
             document.getElementById('reacciones').classList.toggle('hidden', !hayTele);
             aplicarTema(partida);
-            aplicarEstadoLinea();
             mostrarBolas(partida.bolas || []);
+            aplicarEstadoLinea();
+            contarSalida((partida.bolas || []).length ? null : partida.salida);
             avisarCompartido(partida.compartido);
             if ((partida.bolas || []).length) mantenerCartones(); // Ya ha empezado: se queda con los que tiene
         });
@@ -1294,6 +1480,7 @@
             avisarApunto = !!localStorage.getItem('bingo_apunto');
             document.getElementById('avisar-apunto').checked = avisarApunto;
             pintarReacciones();
+            pintarVoces();
             setupKey = buildSetupKey();
             mostrarBolas([]);
             pintarEmojis();
