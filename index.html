@@ -234,7 +234,7 @@
         .grande .cell { font-size: 1.45rem; aspect-ratio: 0.68; }
         .grande.con-dibujo .marked { font-size: 1.25rem; }
 
-        .reacciones { display: flex; gap: 8px; justify-content: center; align-items: center; margin-bottom: 8px; }
+        .reacciones { display: grid; grid-template-columns: repeat(5, 52px); gap: 8px; justify-content: center; margin-bottom: 8px; }
         .reacciones button { width: 52px; height: 48px; font-size: 1.6rem; border: none; border-radius: 12px; background: rgba(255,255,255,0.1); cursor: pointer; }
         .reacciones button:disabled { opacity: 0.35; }
 
@@ -697,7 +697,7 @@
             if (texto && navigator.vibrate) navigator.vibrate(150);
         }
 
-        const REACCIONES = ['😂', '😱', '🤬', '👏', '❤️'];
+        const REACCIONES = ['😂', '😱', '🤬', '👏', '❤️', '😭', '😴', '💩', '🤞', '🔥'];
         // La voz se queda en el móvil para otras noches, y se manda a cada sala en la que se juega
         const SEGUNDOS_VOZ = 3, HZ_VOZ = 16000;
         const claveVoz = tipo => `bingo_voz_${tipo}`;
