@@ -1468,6 +1468,8 @@
             pintarPrecio();
             document.getElementById('reacciones').classList.toggle('hidden', !hayTele);
             aplicarTema(partida);
+            // Solo caen dibujos hasta la primera bola: moverlos toda la partida gasta mucha batería
+            document.getElementById('nieve').classList.toggle('hidden', !!(partida.bolas || []).length);
             mostrarBolas(partida.bolas || []);
             aplicarEstadoLinea();
             contarSalida((partida.bolas || []).length ? null : partida.salida);
