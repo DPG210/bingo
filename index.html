@@ -490,6 +490,7 @@
                 <label><input type="checkbox" id="ayuda" onchange="cambiarAyuda(this.checked)">Avisarme de los que acaban de salir</label>
                 <label><input type="checkbox" id="avisar-apunto" onchange="cambiarAvisoApunto(this.checked)">Avisarme cuando me falte 1</label>
                 <label><input type="checkbox" id="grande" onchange="cambiarGrande(this.checked)">Números más grandes</label>
+                <label><input type="checkbox" id="dibujos" onchange="cambiarDibujos(this.checked)">Dibujos cayendo (gasta batería)</label>
             </div>
             <p class="titulo-opcion">Con qué tacho</p>
             <div class="emojis" id="marcas"></div>
@@ -614,6 +615,16 @@
         function cambiarAyuda(activa) {
             localStorage.setItem('bingo_ayuda', activa ? '1' : '');
             document.getElementById('cartones-container').classList.toggle('ayuda', activa);
+        }
+
+        // Solo caen dibujos hasta la primera bola, salvo que se pida: moverlos toda la partida gasta mucha batería
+        let hayBolas = false;
+        function ocultarNieve() {
+            document.getElementById('nieve').classList.toggle('hidden', hayBolas && !localStorage.getItem('bingo_dibujos'));
+        }
+        function cambiarDibujos(activos) {
+            localStorage.setItem('bingo_dibujos', activos ? '1' : '');
+            ocultarNieve();
         }
 
         const MARCAS = {
@@ -1468,8 +1479,8 @@
             pintarPrecio();
             document.getElementById('reacciones').classList.toggle('hidden', !hayTele);
             aplicarTema(partida);
-            // Solo caen dibujos hasta la primera bola: moverlos toda la partida gasta mucha batería
-            document.getElementById('nieve').classList.toggle('hidden', !!(partida.bolas || []).length);
+            hayBolas = !!(partida.bolas || []).length;
+            ocultarNieve();
             mostrarBolas(partida.bolas || []);
             aplicarEstadoLinea();
             contarSalida((partida.bolas || []).length ? null : partida.salida);
@@ -1501,6 +1512,7 @@
             cambiarGrande(grande);
             avisarApunto = !!localStorage.getItem('bingo_apunto');
             document.getElementById('avisar-apunto').checked = avisarApunto;
+            document.getElementById('dibujos').checked = !!localStorage.getItem('bingo_dibujos');
             pintarReacciones();
             pintarVoces();
             setupKey = buildSetupKey();
